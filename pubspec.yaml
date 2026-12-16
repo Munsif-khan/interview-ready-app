@@ -1,0 +1,91 @@
+name: interview_ready
+description: "Interview Ready - AI Job Interview Preparation & IELTS Preparation app. Speak. Practice. Get Hired."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # Firebase
+  firebase_core: ^3.8.0
+  firebase_auth: ^5.3.4
+  cloud_firestore: ^5.5.1
+  firebase_storage: ^12.3.7
+  firebase_messaging: ^15.1.6
+  firebase_app_check: ^0.3.1+6
+  # Gemini through Firebase AI Logic: free on the Spark plan, no API key in the app.
+  firebase_ai: ^2.3.0
+  google_sign_in: ^6.2.2
+
+  # State management
+  provider: ^6.1.2
+
+  # UI / charts / fonts
+  fl_chart: ^0.69.2
+  google_fonts: ^6.2.1
+  cupertino_icons: ^1.0.8
+
+  # Voice
+  flutter_tts: ^4.2.0
+  speech_to_text: ^7.0.0
+  permission_handler: ^11.3.1
+
+  # Network / sharing / files / PDF
+  http: ^1.2.2
+  share_plus: ^10.1.2
+  pdf: ^3.11.1
+  printing: ^5.13.4
+  file_picker: ^8.1.6
+  url_launcher: ^6.3.1
+
+  # Monetization (AdMob only; Play purchases need a paid developer account)
+  google_mobile_ads: ^5.3.0
+
+  # Notifications
+  flutter_local_notifications: ^17.2.4
+  timezone: ^0.9.4
+  flutter_timezone: ^3.0.1
+
+  # Storage / i18n
+  shared_preferences: ^2.3.3
+  intl: any
+  device_info_plus: ^10.1.2
+  crypto: ^3.0.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1
+  flutter_native_splash: ^2.4.2
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo/
+    - assets/images/
+    - assets/data/questions_bank.json
+    - assets/data/ielts_samples.json
+
+# Run:  dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/logo/app_icon.png"
+  adaptive_icon_background: "#4338CA"
+  adaptive_icon_foreground: "assets/logo/foreground.png"
+  remove_alpha_ios: true
+
+# Run:  dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#4338CA"
+  image: assets/logo/symbol_white.png
+  android_12:
+    color: "#4338CA"
+    image: assets/logo/symbol_white.png

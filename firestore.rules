@@ -1,0 +1,207 @@
+rules_version = '2';
+
+// Interview Ready - Firestore security rules.
+// Rule of thumb: users can read/write only their own data.
+// Money-related fields (credits, plan, planExpiry), purchases, referrals, usage
+// and ad_rewards can be written ONLY by Cloud Functions (Admin SDK ignores rules).
+//
+// ACCOUNT TYPE ENFORCEMENT (backend, not just hidden buttons):
+//   users/{uid}.accountType is 'job' | 'ielts' | 'both'.
+//   - Job data (interview profile, sessions, CV, jobs, bookmarks, prep plan) needs job or both.
+//   - IELTS data (ielts_sessions, ielts_profiles) needs ielts or both.
+//   - accountType can be chosen once (while accountTypeSet == false) and afterwards
+//     can only be upgraded to 'both'. It can never be downgraded by the client.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+    // Document ids like "<uid>_2026-12-11" belong to the uid before "_".
+    function ownsPrefixedId(docId) {
+      return signedIn() && docId.split('_')[0] == request.auth.uid;
+    }
+    function protectedUserFieldsUntouched() {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(['plan', 'planExpiry', 'credits', 'referralCode', 'referredBy', 'createdAt', 'emailVerified']);
+    }
+
+    // ---------- account type ----------
+    function validType(t) {
+      return t in ['job', 'ielts', 'both'];
+    }
+    // Current account type of the signed-in user (old accounts without the field = 'job').
+    function acct() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('accountType', 'job');
+    }
+    function hasJob() {
+      return signedIn() && acct() in ['job', 'both'];
+    }
+    function hasIelts() {
+      return signedIn() && acct() in ['ielts', 'both'];
+    }
+    // First choice is free; afterwards only an upgrade to 'both' is allowed.
+    function accountTypeChangeAllowed() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return !changed.hasAny(['accountType', 'accountTypeSet'])
+        || (resource.data.get('accountTypeSet', true) == false
+            && validType(request.resource.data.accountType))
+        || (resource.data.get('accountType', 'job') in ['job', 'ielts']
+            && request.resource.data.accountType == 'both'
+            && request.resource.data.accountTypeSet == true);
+    }
+
+    // ---------- users ----------
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      // First login: plan must be free and starter credits at most 1.
+      allow create: if isOwner(uid)
+        && request.resource.data.plan == 'free'
+        && request.resource.data.credits <= 1
+        && validType(request.resource.data.get('accountType', 'job'));
+      allow update: if isOwner(uid)
+        && protectedUserFieldsUntouched()
+        && accountTypeChangeAllowed();
+      allow delete: if false; // removed by the account-delete Cloud Function
+    }
+
+    // Referral code -> owner lookup. Created once together with the user.
+    match /referral_codes/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Daily interview counter and rewarded-ad counter (written by Cloud Functions only).
+    match /usage/{id} {
+      allow read: if ownsPrefixedId(id);
+      allow write: if false;
+    }
+    match /ad_rewards/{id} {
+      allow read: if ownsPrefixedId(id);
+      allow write: if false;
+    }
+
+    // ---------- shared profile (both products) ----------
+    // Common profile details. Name, country and email stay on users/{uid}.
+    match /user_profiles/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly([
+          'phone', 'city', 'location', 'education', 'skills', 'experience',
+          'careerGoals', 'preferredRoles', 'background', 'photoUrl', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // ---------- JOB INTERVIEW product (needs job or both) ----------
+    match /interviews_profile/{uid} {
+      allow read, write: if isOwner(uid) && hasJob();
+    }
+
+    // Extra career details shown in the Job section of the profile.
+    match /job_profiles/{uid} {
+      allow read: if isOwner(uid) && hasJob();
+      allow create, update: if isOwner(uid) && hasJob()
+        && request.resource.data.keys().hasOnly([
+          'targetRole', 'industry', 'experienceLevel', 'preferredCompanies',
+          'technicalSkills', 'careerObjective', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /interview_sessions/{id} {
+      allow read: if hasJob() && resource.data.uid == request.auth.uid;
+      allow create: if hasJob() && request.resource.data.uid == request.auth.uid;
+      allow update: if false;
+      allow delete: if hasJob() && resource.data.uid == request.auth.uid;
+    }
+
+    match /cv_data/{uid} {
+      allow read, write: if isOwner(uid) && hasJob();
+    }
+
+    match /bookmarks/{uid}/questions/{qid} {
+      allow read, write: if isOwner(uid) && hasJob();
+    }
+
+    match /prep_plans/{uid} {
+      allow read, write: if isOwner(uid) && hasJob();
+    }
+
+    match /jobs/{jobId} {
+      allow read: if hasJob();
+      allow write: if isAdmin();
+    }
+
+    match /job_applications/{id} {
+      allow read: if hasJob() && resource.data.uid == request.auth.uid;
+      allow create: if hasJob() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // ---------- IELTS product (needs ielts or both) ----------
+    match /ielts_sessions/{id} {
+      allow read: if hasIelts() && resource.data.uid == request.auth.uid;
+      allow create: if hasIelts() && request.resource.data.uid == request.auth.uid;
+      allow update: if false;
+      allow delete: if hasIelts() && resource.data.uid == request.auth.uid;
+    }
+
+    // Level, target band and exam date shown in the IELTS section of the profile.
+    match /ielts_profiles/{uid} {
+      allow read: if isOwner(uid) && hasIelts();
+      allow create, update: if isOwner(uid) && hasIelts()
+        && request.resource.data.keys().hasOnly([
+          'englishProficiency', 'currentLevel', 'targetBand', 'examDate',
+          'learningGoals', 'testType', 'updatedAt'
+        ])
+        && (!('targetBand' in request.resource.data)
+            || (request.resource.data.targetBand is number
+                && request.resource.data.targetBand >= 0
+                && request.resource.data.targetBand <= 9));
+      allow delete: if false;
+    }
+
+    // ---------- expert CV reviews (job product) ----------
+    // Created by verifyPurchase (after payment). The user can only add a 1-5 star
+    // rating to a finished review. Admin/reviewer can update everything.
+    match /cv_reviews/{id} {
+      allow read: if (hasJob() && resource.data.uid == request.auth.uid) || isAdmin();
+      allow create: if false;
+      allow update: if isAdmin()
+        || (hasJob() && resource.data.uid == request.auth.uid
+            && resource.data.status == 'done'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating'])
+            && request.resource.data.rating is int
+            && request.resource.data.rating >= 1
+            && request.resource.data.rating <= 5);
+      allow delete: if false;
+    }
+
+    // ---------- money (Cloud Functions only) ----------
+    match /purchases/{id} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /referrals/{id} {
+      allow read: if signedIn()
+        && (resource.data.referrerUid == request.auth.uid
+            || resource.data.newUid == request.auth.uid);
+      allow write: if false;
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

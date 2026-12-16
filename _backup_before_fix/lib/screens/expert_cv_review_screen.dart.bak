@@ -1,0 +1,11 @@
+import 'package:flutter/material.dart';
+
+import '../widgets/coming_soon_view.dart';
+
+class ExpertCvReviewScreen extends StatelessWidget {
+  const ExpertCvReviewScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const ComingSoonView(title: 'Expert CV Review', icon: Icons.fact_check);
+}

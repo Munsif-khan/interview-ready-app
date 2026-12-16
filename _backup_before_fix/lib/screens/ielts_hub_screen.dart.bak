@@ -1,0 +1,14 @@
+import 'package:flutter/material.dart';
+
+import '../widgets/coming_soon_view.dart';
+
+class IeltsHubScreen extends StatelessWidget {
+  const IeltsHubScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => const ComingSoonView(
+        title: 'IELTS Preparation',
+        icon: Icons.school,
+        showAppBar: false,
+      );
+}

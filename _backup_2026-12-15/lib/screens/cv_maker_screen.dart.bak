@@ -1,0 +1,11 @@
+import 'package:flutter/material.dart';
+
+import '../widgets/coming_soon_view.dart';
+
+class CvMakerScreen extends StatelessWidget {
+  const CvMakerScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => const ComingSoonView(
+      title: 'Make Your CV', icon: Icons.description);
+}

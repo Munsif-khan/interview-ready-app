@@ -1,0 +1,19 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - functions/**
+    - admin_web/**
+    - android/**
+    - ios/**
+    - web/**
+
+linter:
+  rules:
+    # Keep the analyzer output clean for a beginner-friendly code base.
+    prefer_const_constructors: true
+    prefer_const_literals_to_create_immutables: true
+    avoid_print: true
+    use_build_context_synchronously: true
+    unnecessary_null_checks: false
